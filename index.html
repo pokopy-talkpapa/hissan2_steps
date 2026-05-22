@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>ひきざん 2桁−2桁 補数ヒントつき（筆算）</title>
+<style>
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Noto Sans JP", sans-serif;
+    background: #f0f0f0;
+    min-height: 100dvh;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 20px 14px 36px;
+  }
+
+  .card {
+    background: #fff;
+    border-radius: 20px;
+    padding: 20px 14px 24px;
+    box-shadow: 0 8px 24px rgba(0,0,0,.1);
+    text-align: center;
+    width: 100%;
+    max-width: 340px;
+  }
+
+  /* ★レベルボタン：3列×2段 */
+  .levelSection {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    margin-bottom: 20px;
+  }
+
+  .levelWrap {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 5px;
+  }
+
+  .levelBtn {
+    font-size: 13px;
+    padding: 6px 4px;
+    border: 2px solid #ddd;
+    border-radius: 8px;
+    cursor: pointer;
+    background: #fff;
+    color: #aaa;
+    font-weight: 800;
+    transition: all .15s;
+  }
+
+  .levelBtn.active {
+    background: #111;
+    color: #fff;
+    border-color: #111;
+  }
+
+  /* 問題エリア */
+  .problemWrap {
+    position: relative;
+    min-height: 300px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .problemInner {
+    position: relative;
+    display: inline-block;
+  }
+
+  /* ── 筆算レイアウト ─────────────────── */
+  #q {
+    display: inline-grid;
+    grid-template-columns: 1.2em 1.2em 1.2em; /* 演算子 / 十の位 / 一の位 */
+    column-gap: 6px;
+    row-gap: 4px;
+    font-size: clamp(46px, 12vw, 68px);
+    font-weight: 800;
+    line-height: 1.1;
+    letter-spacing: .02em;
+    padding-top: 40px;
+    text-align: right;
+  }
+
+  #q .cell {
+    text-align: right;
+    min-width: 1.2em;
+  }
+
+  /* 筆算の横棒：グリッドの3列を1本でぶち抜く */
+  #q .hbar {
+    grid-column: 1 / -1;
+    height: 4px;
+    background: #111;
+    margin-top: 8px;
+    border-radius: 2px;
+  }
+
+  /* 答えの段：横線の下に十分な余白を取る／位を揃えて表示 */
+  #q .ans {
+    margin-top: 14px;
+    color: #111;
+    opacity: 0;
+    transform: translateY(-6px);
+    transition: opacity .28s ease, transform .28s ease;
+  }
+
+  #q.show-ans .ans,
+  #q.show-ans-ones .ans-ones,
+  #q.show-ans-tens .ans-tens {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  /* 繰り下がりで上段十の位を斜線で消す */
+  #qTens.strike {
+    position: relative;
+  }
+  #qTens.strike::after {
+    content: "";
+    position: absolute;
+    right: 0.05em;
+    width: 0.9em;
+    top: 50%;
+    height: 5px;
+    margin-top: -2.5px;
+    background: #d14;
+    border-radius: 2px;
+    transform: rotate(45deg);
+    transform-origin: center;
+    clip-path: inset(0 100% 0 0);
+    animation: strikeIn .28s ease forwards;
+  }
+  @keyframes strikeIn {
+    from { clip-path: inset(0 100% 0 0); }
+    to   { clip-path: inset(0 0 0 0); }
+  }
+
+  /* ヒント（補数・一の位） */
+  .hint {
+    position: absolute;
+    font-size: clamp(20px, 5vw, 32px);
+    font-weight: 800;
+    line-height: 1;
+    color: #d14;
+    opacity: 0;
+    transform: translate(4px, 6px) scale(.85);
+    transition: opacity .22s ease, transform .22s ease;
+    pointer-events: none;
+  }
+
+  .hint.show {
+    opacity: 1;
+    transform: translate(4px, 0) scale(1);
+  }
+
+  /* つぎへボタン */
+  .btn {
+    display: block;
+    margin: 24px auto 0;
+    font-size: 20px;
+    padding: 11px 0;
+    width: 60%;
+    border: 0;
+    border-radius: 12px;
+    cursor: pointer;
+    background: #111;
+    color: #fff;
+    font-weight: 800;
+    transition: opacity .15s;
+  }
+
+  .btn:disabled {
+    opacity: .35;
+    cursor: default;
+  }
+</style>
+</head>
+<body>
+  <div class="card">
+
+    <div class="levelSection">
+      <div class="levelWrap">
+        <button class="levelBtn active" data-level="1">★1</button>
+        <button class="levelBtn" data-level="2">★2</button>
+        <button class="levelBtn" data-level="3">★3</button>
+      </div>
+      <div class="levelWrap">
+        <button class="levelBtn" data-level="4">★4</button>
+        <button class="levelBtn" data-level="5">★5</button>
+        <button class="levelBtn" data-level="6">★6</button>
+      </div>
+    </div>
+
+    <div id="mainArea">
+      <div class="problemWrap">
+        <div class="problemInner" id="problemInner">
+          <div id="hintLeft"    class="hint"></div>
+          <div id="hintRight"   class="hint"></div>
+          <div id="hintTopTens" class="hint"></div>
+          <div id="q">
+            <!-- 上段：演算子なし / 十の位 / 一の位 -->
+            <span class="cell"></span>
+            <span class="cell" id="qTens"></span>
+            <span class="cell" id="qOnes"></span>
+            <!-- 下段：演算子「−」 / 引く数の十の位 / 引く数の一の位 -->
+            <span class="cell bot">−</span>
+            <span class="cell bot" id="qSubTens"></span>
+            <span class="cell bot" id="qSubOnes"></span>
+            <!-- 筆算の横棒（1本の独立要素） -->
+            <span class="hbar"></span>
+            <!-- 答えの段：位を揃える -->
+            <span class="cell ans"></span>
+            <span class="cell ans ans-tens" id="aTens"></span>
+            <span class="cell ans ans-ones" id="aOnes"></span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <button class="btn" id="mainBtn">つぎへ</button>
+
+  </div>
+
+<script>
+/* ── 問題生成 ──────────────────────────────
+   2桁−2桁、答えが0以上。
+   レベル1: 繰り下がりなし限定
+   レベル2: 繰り下がりあり限定
+   それ以外: 全パターン
+*/
+
+function randInt(min, max) {
+  return Math.floor(Math.random() * (max - min + 1)) + min;
+}
+
+function generateProblem(level) {
+  // 安全のため最大試行回数を設ける（条件を満たす確率は十分高い）
+  for (let i = 0; i < 200; i++) {
+    const a = randInt(10, 99);
+    const b = randInt(10, 99);
+    if (a < b) continue;                                // 答えが負になるものは除外
+    const isBorrow = (a % 10) < (b % 10);
+    if (level === 1 && isBorrow)  continue;             // ★1: 繰下なしのみ
+    if (level === 2 && !isBorrow) continue;             // ★2: 繰下ありのみ
+    return {
+      left: a,
+      right: b,
+      ones: a % 10,
+      complement: 10 - (b % 10),
+      ans: a - b,
+      isBorrow,
+      key: `${a}-${b}`,
+    };
+  }
+  // フォールバック（理論上来ない）
+  return { left: 50, right: 30, ones: 0, complement: 10, ans: 20, isBorrow: false, key: '50-30' };
+}
+
+const sequences = {
+  1: ['new-problem', 'answer-only'],
+  2: ['new-problem', 'complement-only'],
+  3: ['new-problem', 'smart-show'],
+  4: ['new-problem', 'both-hints-stay'],
+  5: ['new-problem', 'borrow-with-tens-hint'],
+  6: ['new-problem', 'tens-only-with-answer'],
+};
+
+/* ── 状態変数 ─────────────────────────────── */
+let lastKey      = '';
+let currentLevel = 1;
+let stepIdx      = -1;
+let isFirstLoad  = true;
+let isAnimating  = false;
+let currentProb  = null;
+
+const wait = ms => new Promise(r => setTimeout(r, ms));
+
+/* ── ユーティリティ ──────────────────────── */
+function pickProblem(level) {
+  let p;
+  // 直前と同じ式は避ける
+  do { p = generateProblem(level); } while (p.key === lastKey);
+  lastKey = p.key;
+  return p;
+}
+
+/* ヒントを「対応する数字の右隣／上」に動的配置 */
+function positionHints() {
+  const inner = document.getElementById("problemInner").getBoundingClientRect();
+  const placeRight = (hintId, refId) => {
+    const ref = document.getElementById(refId).getBoundingClientRect();
+    const el  = document.getElementById(hintId);
+    el.style.left = (ref.right - inner.left) + "px";
+    el.style.top  = (ref.top   - inner.top + ref.height / 2 - el.offsetHeight / 2) + "px";
+  };
+  const placeAbove = (hintId, refId) => {
+    const ref = document.getElementById(refId).getBoundingClientRect();
+    const el  = document.getElementById(hintId);
+    el.style.left = (ref.left - inner.left + ref.width / 2 - el.offsetWidth / 2) + "px";
+    el.style.top  = (ref.top  - inner.top  - el.offsetHeight - 2) + "px";
+  };
+  placeRight("hintLeft",   "qOnes");     // 上段「一の位」の右
+  placeRight("hintRight",  "qSubOnes");  // 下段「引く数の一の位」の右
+  placeAbove("hintTopTens","qTens");     // 上段「十の位」の上
+}
+
+function hideAllInstant() {
+  ['hintLeft','hintRight','hintTopTens'].forEach(id => {
+    const el = document.getElementById(id);
+    el.style.transition = 'none';
+    el.classList.remove('show');
+  });
+  const q = document.getElementById('q');
+  q.style.transition = 'none';
+  q.classList.remove('show-ans','show-ans-ones','show-ans-tens');
+  document.querySelectorAll('#q .ans').forEach(el => el.style.transition = 'none');
+  document.getElementById('qTens').classList.remove('strike');
+}
+
+function restoreTransitions() {
+  ['hintLeft','hintRight','hintTopTens'].forEach(id => {
+    document.getElementById(id).style.transition = '';
+  });
+  document.getElementById('q').style.transition = '';
+  document.querySelectorAll('#q .ans').forEach(el => el.style.transition = '');
+}
+
+function showAnswer()  { document.getElementById('q').classList.add('show-ans'); }
+function hideAnswer()  { document.getElementById('q').classList.remove('show-ans'); }
+
+/* ── 問題セット ──────────────────────────── */
+function setupProblem() {
+  currentProb = pickProblem(currentLevel);
+
+  document.getElementById("qTens").textContent    = Math.floor(currentProb.left / 10);
+  document.getElementById("qOnes").textContent    = currentProb.ones;
+  document.getElementById("qSubTens").textContent = Math.floor(currentProb.right / 10);
+  document.getElementById("qSubOnes").textContent = currentProb.right % 10;
+
+  document.getElementById("hintLeft").textContent    = currentProb.ones;
+  document.getElementById("hintRight").textContent   = currentProb.complement;
+  // 上段十の位ヒント = 繰り下がった後の十の位の値（引かれる数の十の位 − 1）
+  document.getElementById("hintTopTens").textContent = Math.floor(currentProb.left / 10) - 1;
+
+  // 答えは位を揃えて表示（2桁なら十の位／一の位、1桁なら一の位のみ）
+  const a = currentProb.ans;
+  document.getElementById("aTens").textContent = a >= 10 ? Math.floor(a / 10) : "";
+  document.getElementById("aOnes").textContent = a % 10;
+
+  hideAllInstant();
+  requestAnimationFrame(() => { restoreTransitions(); positionHints(); });
+}
+
+/* ── トランジション ──────────────────────── */
+async function transitionNewProblem() {
+  const area = document.getElementById("mainArea");
+
+  hideAllInstant();
+  await wait(16);
+  restoreTransitions();
+
+  area.style.transition = "opacity .18s ease, transform .18s ease";
+  area.style.opacity    = "0";
+  area.style.transform  = "translateY(12px) scale(.97)";
+  await wait(200);
+
+  setupProblem();
+
+  area.style.transition = "none";
+  area.style.opacity    = "0";
+  area.style.transform  = "translateY(-12px) scale(.97)";
+  area.offsetHeight;
+
+  area.style.transition = "opacity .22s ease, transform .22s ease";
+  area.style.opacity    = "1";
+  area.style.transform  = "none";
+  await wait(240);
+}
+
+/* ── ステップ実行 ─────────────────────────── */
+async function executeStep(step) {
+  const hL = document.getElementById("hintLeft");
+  const hR = document.getElementById("hintRight");
+
+  if (step === 'answer-only') {
+    showAnswer();
+
+  } else if (step === 'complement-only') {
+    hR.classList.add("show");
+
+  } else if (step === 'smart-show') {
+    if (currentProb.isBorrow) hR.classList.add("show");
+    else                       showAnswer();
+
+  } else if (step === 'both-hints-stay') {
+    if (!currentProb.isBorrow) {
+      showAnswer();
+    } else {
+      hR.classList.add("show");
+      await wait(400);
+      hL.classList.add("show");
+    }
+
+  } else if (step === 'borrow-with-tens-hint') {
+    // ★5: 補数→上段一の位ヒント→答え一→上段十の位斜線&上書き→答え十
+    if (!currentProb.isBorrow) {
+      showAnswer();
+    } else {
+      const q       = document.getElementById('q');
+      const qTensEl = document.getElementById('qTens');
+      const hT      = document.getElementById('hintTopTens');
+      hR.classList.add("show");
+      await wait(380);
+      hL.classList.add("show");
+      await wait(500);
+      q.classList.add("show-ans-ones");
+      await wait(500);
+      qTensEl.classList.add("strike");
+      await wait(380);
+      hT.classList.add("show");
+      await wait(450);
+      q.classList.add("show-ans-tens");
+    }
+
+  } else if (step === 'tens-only-with-answer') {
+    // ★6: 一の位ヒントなし。答え一→上段十の位斜線&上書き→答え十
+    if (!currentProb.isBorrow) {
+      showAnswer();
+    } else {
+      const q       = document.getElementById('q');
+      const qTensEl = document.getElementById('qTens');
+      const hT      = document.getElementById('hintTopTens');
+      q.classList.add("show-ans-ones");
+      await wait(500);
+      qTensEl.classList.add("strike");
+      await wait(380);
+      hT.classList.add("show");
+      await wait(450);
+      q.classList.add("show-ans-tens");
+    }
+  }
+}
+
+/* ── メインハンドラ ──────────────────────── */
+async function handlePress() {
+  if (isAnimating) return;
+  isAnimating = true;
+  document.getElementById("mainBtn").disabled = true;
+
+  const seq = sequences[currentLevel];
+  stepIdx++;
+  if (stepIdx >= seq.length) stepIdx = 0;
+
+  const step = seq[stepIdx];
+
+  if (step === 'new-problem') {
+    if (isFirstLoad) { setupProblem(); isFirstLoad = false; }
+    else             { await transitionNewProblem(); }
+  } else {
+    await executeStep(step);
+  }
+
+  document.getElementById("mainBtn").disabled = false;
+  isAnimating = false;
+}
+
+/* ── レベル切り替え ──────────────────────── */
+document.querySelectorAll(".levelBtn").forEach(btn => {
+  btn.addEventListener("click", () => {
+    if (isAnimating) return;
+    currentLevel = Number(btn.dataset.level);
+    document.querySelectorAll(".levelBtn").forEach(b => b.classList.remove("active"));
+    btn.classList.add("active");
+    stepIdx = -1; lastKey = ''; isFirstLoad = false;
+    handlePress();
+  });
+});
+
+/* リサイズ時にヒント位置を再計算 */
+window.addEventListener("resize", () => { if (currentProb) positionHints(); });
+
+document.getElementById("mainBtn").addEventListener("click", handlePress);
+handlePress();
+</script>
+</body>
+</html>
